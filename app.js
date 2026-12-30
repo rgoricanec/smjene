@@ -298,7 +298,7 @@
       }).join('') + '</div><div class="lbl">Izostanci</div>' + absList() + '</div>';
   }
   function vLogin() {
-    return '<div class="head" style="padding-top:48px"><div class="sub">Dječji vrtić</div><h1>Prijava</h1></div><div class="pad">' +
+    return '<div class="head" style="padding-top:36px"><img src="sovica-192.png" alt="Sovica, znak vrtića" width="96" height="96" style="border-radius:24px;display:block;margin-bottom:14px"><div class="sub">Dječji vrtić Sovice</div><h1>Prijava</h1></div><div class="pad">' +
       '<label class="field">Tko si?<select id="lWho">' + STAFF.map(function (p) { return '<option>' + esc(p) + '</option>'; }).join('') + '<option value="__boss">Ravnateljica</option></select></label>' +
       '<label class="field">Broj mobitela<input id="lPhone" type="tel" inputmode="tel" placeholder="09x xxx xxxx" autocomplete="tel"></label>' +
       '<button class="btn dark" data-act="login">Uđi</button><div class="muted" id="lErr"></div></div>' +
@@ -310,7 +310,7 @@
     if (document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && app.contains(document.activeElement)) return; // ne diraj dok netko tipka
     var tabs = [['raspored', 'Raspored'], ['zamjene', 'Zamjene'], ['izostanak', 'Izostanak'], boss() ? ['pregled', 'Pregled'] : ['moje', 'Moje smjene']];
     if (view === 'moje' && boss()) view = 'pregled';
-    app.innerHTML = '<div class="top"><b style="font-size:17px">DV Sovice</b><div class="row"><button class="btn ' + (unseen() ? '' : 'ghost ') + 'sm" data-view="obavijesti" aria-label="Obavijesti">🔔' + (unseen() ? ' ' + unseen() : '') + '</button><button class="btn ghost sm" data-view="postavke" aria-label="Izbornik i postavke">☰</button></div></div>' +
+    app.innerHTML = '<div class="top"><div class="row" style="gap:8px"><img src="sovica-192.png" alt="" width="36" height="36" style="border-radius:10px"><b style="font-size:17px">DV Sovice</b></div><div class="row"><button class="btn ' + (unseen() ? '' : 'ghost ') + 'sm" data-view="obavijesti" aria-label="Obavijesti">🔔' + (unseen() ? ' ' + unseen() : '') + '</button><button class="btn ghost sm" data-view="postavke" aria-label="Izbornik i postavke">☰</button></div></div>' +
       ({ raspored: vRaspored, zamjene: vZamjene, izostanak: vIzostanak, moje: vMoje, pregled: vPregled, obavijesti: vObavijesti, postavke: vPostavke, profil: vProfil }[view] || vRaspored)() +
       '<div class="note">' + (cloud ? (fail ? 'Nema veze s bazom – provjerite internet.' : 'Podaci se dijele među svim mobitelima.') : 'Bez baze: podaci ostaju samo na ovom mobitelu.') + '</div>';
     nav.hidden = false;
