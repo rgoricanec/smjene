@@ -92,7 +92,7 @@
   }
   // ---------- prave push obavijesti (Firebase Cloud Messaging) ----------
   var PUSH_URL = 'https://script.google.com/macros/s/AKfycbx5v2sFphXblJhCM2yDIbShoECzYA9ihJWXCzRA-4T1j-xgCum81P0ODewwYbiYCgjDAQ/exec';   // adresa poslužitelja koji šalje push (Google Apps Script)
-  var msg = null, myToken = null, pushErr = '';
+  var msg = null, myToken = null, pushErr = '', askedPush = false;
   try { if (cloud && firebase.messaging && firebase.messaging.isSupported() && 'serviceWorker' in navigator && 'Notification' in window) msg = firebase.messaging(); } catch (e) {}
   function isIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent); }
   function enablePush(ask) {
@@ -321,6 +321,8 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     var ds = b.dataset; document.activeElement && document.activeElement.blur();
+    // prvi dodir nakon otvaranja: mobitel pita smije li aplikacija slati obavijesti
+    try { if (me && msg && !askedPush && Notification.permission === 'default') { askedPush = true; enablePush(true); } } catch (e) {}
     if (!ds.day && !ds.wk) flash = ds.act === 'saveAbs' ? flash : null;
     if (ds.prof) { if (view !== 'profil') prevView = view; profWho = ds.prof; view = 'profil'; }
     else if (ds.act === 'back') { view = prevView || 'raspored'; }
