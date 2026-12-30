@@ -1,5 +1,5 @@
 // Firebase web konfiguracija (javni identifikatori projekta, nisu tajna)
-window.FIREBASE_CONFIG = {
+self.FIREBASE_CONFIG = {
   apiKey: "AIzaSyAk-isdFzvefffdmbUwTO-DptvmEZC-Iic",
   authDomain: "vrtic-smjene.firebaseapp.com",
   projectId: "vrtic-smjene",

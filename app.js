@@ -15,7 +15,7 @@
     read: function (c) { try { return JSON.parse(localStorage.getItem('vrtic_' + c) || '[]'); } catch (e) { return []; } },
     write: function (c, l) { try { localStorage.setItem('vrtic_' + c, JSON.stringify(l)); } catch (e) {} }
   };
-  var data = { absences: [], swaps: [], users: [], notes: [], offers: [] }, ready = {};
+  var data = { absences: [], swaps: [], users: [], notes: [], offers: [], tokens: [] }, ready = {};
   function listen(c) {
     if (cloud) fdb.collection(c).onSnapshot(function (q) {
       data[c] = q.docs.map(function (d) { var o = d.data(); o.id = d.id; return o; }); ready[c] = true; render();
@@ -61,7 +61,7 @@
       (set.scope === 'custom' ? chk('', 'Promjena moje smjene', 'Uvijek uključeno, da ne propustiš kad radiš drugačije') + chk('swapReq', 'Molba za zamjenu', 'Kad me kolegica moli da zamijenimo smjene') + chk('swapRes', 'Odgovor na moje zamjene', 'Kad kolegica ili ravnateljica odgovori') + chk('open', 'Izostanci i slobodne smjene', 'Kad netko izostane, da se mogu javiti da uskočim') + chk('swapAll', 'Zamjene u drugim skupinama', 'Kad druge dvije zamijene smjene') + chk('absOff', 'Otkazani izostanci', 'Kad se netko ipak vraća i vrijedi redovan raspored') : '') + '</div>' +
       '<div class="lbl">Raspored</div>' + tog('aff', 'Poruka dana', 'Lijepa misao o odgojiteljicama na dnu rasporeda') + tog('mineFirst', 'Moja skupina prva', 'Na rasporedu je moja skupina na vrhu') +
       '<div class="card"><b>Početni ekran</b>' + seg('start', [['raspored', 'Raspored'], [boss() ? 'pregled' : 'moje', boss() ? 'Pregled' : 'Moje smjene'], ['obavijesti', 'Obavijesti']]) + '</div>' +
-      installCard() + '<div class="lbl">Obavijesti na zaključan mobitel</div><div class="card"><label class="field" style="background:var(--bg)">Moj e-mail<input id="pEmail" type="email" inputmode="email" autocomplete="email" placeholder="ime@gmail.com" value="' + esc(set.email || (boss() ? BOSS_MAIL : '')) + '"></label><button class="btn" data-act="saveEmail">Spremi e-mail</button><div class="muted">Kad se promijeni tvoja smjena, stiže ti i e-mail, pa ga vidiš i na zaključanom mobitelu. Prvi put stiže poruka za potvrdu adrese – u njoj dodirni "Activate".</div></div>' +
+      installCard() + '<div class="lbl">Obavijesti na zaključan mobitel</div>' + pushCard() + '<div class="card"><label class="field" style="background:var(--bg)">Moj e-mail<input id="pEmail" type="email" inputmode="email" autocomplete="email" placeholder="ime@gmail.com" value="' + esc(set.email || (boss() ? BOSS_MAIL : '')) + '"></label><button class="btn" data-act="saveEmail">Spremi e-mail</button><div class="muted">Kad se promijeni tvoja smjena, stiže ti i e-mail, pa ga vidiš i na zaključanom mobitelu. Prvi put stiže poruka za potvrdu adrese – u njoj dodirni "Activate".</div></div>' +
       '<div class="lbl">Račun</div><button class="btn ghost" data-act="seenAll">Označi sve obavijesti kao viđene</button><button class="btn ghost" data-act="logout">Odjava</button></div>';
   }
 
@@ -90,6 +90,35 @@
       '<div class="lbl">Godišnji</div>' + (go.length ? '<div class="card">' + go.map(function (x) { return line(x, 'Godišnji odmor'); }).join('') + '</div>' : '<div class="muted">Nema upisanog godišnjeg.</div>') +
       (other.length ? '<div class="lbl">Ostali izostanci</div><div class="card">' + other.map(function (x) { return line(x, own ? x.reason : 'Izostanak'); }).join('') + '</div>' : '') + '</div>';
   }
+  // ---------- prave push obavijesti (Firebase Cloud Messaging) ----------
+  var PUSH_URL = '';   // adresa poslužitelja koji šalje push (Google Apps Script)
+  var msg = null, myToken = null;
+  try { if (cloud && firebase.messaging && firebase.messaging.isSupported() && 'serviceWorker' in navigator && 'Notification' in window) msg = firebase.messaging(); } catch (e) {}
+  function isIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent); }
+  function enablePush(ask) {
+    if (!msg || !me) return;
+    var go = function () {
+      navigator.serviceWorker.register('firebase-messaging-sw.js', { scope: 'firebase-cloud-messaging-push-scope' }).then(function (reg) { return msg.getToken({ serviceWorkerRegistration: reg }); })
+        .then(function (t) { if (t && me) { myToken = t; save('tokens', t, { name: me.name, at: Date.now() }); render(); } }).catch(function () {});
+    };
+    if (Notification.permission === 'granted') go();
+    else if (ask && Notification.permission !== 'denied') Notification.requestPermission().then(function (p) { if (p === 'granted') go(); render(); });
+  }
+  function pushCard() {
+    var h = '<div class="card"><b>Obavijest na zaključan zaslon</b>';
+    if (!msg) h += '<div class="muted">' + (isIOS() && !standalone() ? 'Na iPhoneu prvo dodaj aplikaciju na početni zaslon (Dijeli → Dodaj na početni zaslon), otvori je s ikone i vrati se ovdje.' : 'Ovaj preglednik ne podržava push obavijesti.') + '</div>';
+    else if (Notification.permission === 'granted') h += '<span class="chip ok" style="align-self:flex-start">' + (myToken ? 'Uključeno na ovom mobitelu' : 'Uključujem…') + '</span>';
+    else if (Notification.permission === 'denied') h += '<div class="muted">Obavijesti su blokirane. U postavkama preglednika dopusti obavijesti za ovu stranicu.</div>';
+    else h += '<div class="muted">Kad se promijeni tvoja smjena, mobitel zazvoni i pokaže poruku, i kad je aplikacija zatvorena.</div><button class="btn" data-act="push">Uključi obavijesti</button>';
+    return h + '</div>';
+  }
+  function pushSend(to, text) {
+    if (!PUSH_URL || !window.fetch) return;
+    var toks = data.tokens.filter(function (t) { return to === '*' ? t.name !== me.name : t.name === to; }).map(function (t) { return t.id; }).filter(function (t) { return t !== myToken; }).slice(0, 20);
+    if (!toks.length) return;
+    var clean = String(text).replace(/ \((Bolovanje|Godišnji|Ostalo)\)/g, '').slice(0, 240);
+    try { fetch(PUSH_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ tokens: toks, title: 'DV Sovica – smjene', body: clean }) }).catch(function () {}); } catch (e) {}
+  }
   // E-mail obavijest (stiže i na zaključan mobitel preko aplikacije za poštu). Bez razloga izostanka u poruci.
   var BOSS_MAIL = 'dv.sovice@gmail.com', APP_URL = 'https://vrtic-smjene.web.app';
   function mailOf(name) {
@@ -102,7 +131,7 @@
     try { fetch('https://formsubmit.co/ajax/' + encodeURIComponent(addr), { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify({ _subject: 'DV Sovica – smjene: nova obavijest', _template: 'box', _captcha: 'false', Obavijest: clean, Od: me.name, Aplikacija: APP_URL }) }).catch(function () {}); } catch (e) {}
   }
-  function notify(to, text, kind, extra) { if (to && to !== '*' && to !== me.name) sendMail(to, text); if (to && (to === '*' || to !== me.name)) save('notes', newId(), Object.assign({ to: to, text: text, kind: kind || 'info', by: me.name, at: Date.now(), seen: false }, extra || {})); }
+  function notify(to, text, kind, extra) { if (to && to !== me.name) pushSend(to, text); if (to && to !== '*' && to !== me.name) sendMail(to, text); if (to && (to === '*' || to !== me.name)) save('notes', newId(), Object.assign({ to: to, text: text, kind: kind || 'info', by: me.name, at: Date.now(), seen: false }, extra || {})); }
   var KINDKEY = { swapreq: 'swapReq', swapres: 'swapRes', open: 'open', swapall: 'swapAll', absoff: 'absOff' };
   function wantK(n) { var k = KINDKEY[n.kind]; return set.scope !== 'custom' || !k || !!set[k]; }
   function visible(n) { if (n.to === me.name) return wantK(n); if (n.to !== '*' || n.by === me.name || (n.who || []).indexOf(me.name) >= 0) return false; return set.scope !== 'mine' && wantK(n); }
@@ -179,6 +208,7 @@
     var mon = monday(day), h = '<div class="head between"><div><div class="sub">Tjedan od ' + fmtD(mon) + '</div><h1>Raspored smjena</h1></div>' +
       '<div class="row"><button class="btn ghost sm" data-wk="-7" aria-label="Prethodni tjedan">‹</button><button class="btn ghost sm" data-wk="7" aria-label="Sljedeći tjedan">›</button></div></div>' +
       (flash ? '<div class="pad" style="padding-bottom:12px"><div class="card"><span class="chip ok" style="align-self:flex-start">Poslano</span><div style="font-weight:700">' + esc(flash.text) + '</div><a class="btn ghost sm" style="display:flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(flash.wa) + '">Pošalji i u WhatsApp grupu</a></div></div>' : '') +
+      (msg && Notification.permission === 'default' ? '<div class="pad" style="padding-bottom:12px"><button class="btn ghost" data-act="push">🔔 Uključi obavijesti na ovom mobitelu</button></div>' : '') +
       (unseen() ? '<div class="pad" style="padding-bottom:12px"><button class="btn" data-view="obavijesti">Imaš ' + unseen() + ' ' + (unseen() === 1 ? 'novu obavijest' : 'nove obavijesti') + ' – pogledaj</button></div>' : '') + '<div class="days">';
     for (var i = 0; i < 5; i++) { var d = addDays(mon, i); h += '<button class="day' + (d === day ? ' on' : '') + '" data-day="' + d + '">' + DAYS[i + 1] + '<b>' + parse(d).getDate() + '</b></button>'; }
     h += '</div><div class="pad">';
@@ -285,6 +315,7 @@
     else if (ds.tog) { set[ds.tog] = !set[ds.tog]; saveSet(); }
     else if (ds.seenb !== undefined) { set.seenB[ds.seenb] = 1; saveSet(); }
     else if (ds.act === 'aff') { affN++; }
+    else if (ds.act === 'push') { enablePush(true); }
     else if (ds.act === 'install') {
       if (installEvt) { installEvt.prompt(); installEvt = null; } else installHelp = true;
     }
@@ -322,13 +353,13 @@
       }
       save('swaps', ds.sw, { status: ds.st });
     }
-    else if (ds.act === 'logout') { me = null; set = Object.assign({}, DEF); applyLook(); try { localStorage.removeItem('vrtic_me'); } catch (x) {} }
+    else if (ds.act === 'logout') { if (myToken) { del('tokens', myToken); myToken = null; } me = null; set = Object.assign({}, DEF); applyLook(); try { localStorage.removeItem('vrtic_me'); } catch (x) {} }
     else if (ds.act === 'login') {
       var who = $('lWho').value, phone = $('lPhone').value.replace(/[^\d+]/g, '');
       if (phone.length < 8) { $('lErr').textContent = 'Upiši broj mobitela.'; return; }
       me = { name: who === '__boss' ? 'Ravnateljica' : who, role: who === '__boss' ? 'ravnateljica' : 'odgojiteljica', phone: phone };
       try { localStorage.setItem('vrtic_me', JSON.stringify(me)); } catch (x) {}
-      loadSet();
+      loadSet(); enablePush(false);
       save('users', phone, { name: me.name, role: me.role, phone: phone, at: Date.now() });
       view = set.start === 'moje' && boss() ? 'pregled' : set.start;
     }
@@ -357,7 +388,8 @@
     render();
   });
   if (me) { loadSet(); view = set.start === 'moje' && boss() ? 'pregled' : set.start; }
-  ['absences', 'swaps', 'users', 'notes', 'offers'].forEach(listen);
+  ['absences', 'swaps', 'users', 'notes', 'offers', 'tokens'].forEach(listen);
+  if (me) enablePush(false);
   applyLook();
   render();
 })();
