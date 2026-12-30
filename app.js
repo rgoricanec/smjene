@@ -120,13 +120,16 @@
   // Traka prilijepljena iznad donjeg izbornika: uključivanje obavijesti ili instalacija
   var dockOff = false;
   function dock() {
-    if (!me || dockOff || view === 'postavke') return '';
+    if (dockOff || (me && view === 'postavke')) return '';
     var t = '', s = '', btn = '';
-    if (msg && Notification.permission === 'default') { t = 'Uključi obavijesti'; s = 'Mobitel ti javi čim se promijeni tvoja smjena.'; btn = '<button class="btn sm" data-act="push">Uključi</button>'; }
-    else if (!msg && isIOS() && !standalone()) { t = 'Dodaj na početni zaslon'; s = 'U Safariju dodirni Dijeli, pa "Dodaj na početni zaslon". Tada rade i obavijesti.'; }
-    else if (!standalone() && installEvt) { t = 'Instaliraj aplikaciju'; s = 'Ikona sa sovicom na početnom zaslonu.'; btn = '<button class="btn sm" data-act="install">Instaliraj</button>'; }
+    if (me && msg && Notification.permission === 'default') { t = 'Uključi obavijesti'; s = 'Mobitel ti javi čim se promijeni tvoja smjena.'; btn = '<button class="btn sm" data-act="push">Uključi</button>'; }
+    else if (!standalone()) {
+      t = 'Preuzmi aplikaciju';
+      s = installHelp ? (isIOS() ? 'U Safariju dodirni Dijeli (kvadrat sa strelicom), pa "Dodaj na početni zaslon".' : 'Dodirni ⋮ gore desno u pregledniku, pa "Dodaj na početni zaslon" ili "Instaliraj aplikaciju".') : 'Ikona sa sovicom na početnom zaslonu mobitela' + (isIOS() ? ' – tada rade i obavijesti.' : '.');
+      btn = '<button class="btn sm" data-act="install">Preuzmi</button>';
+    }
     else return '';
-    return '<div class="dock" role="region" aria-label="' + t + '"><img src="sovica-192.png" alt="" width="44" height="44" style="border-radius:12px;flex:none"><div style="flex:1;min-width:0"><b>' + t + '</b><div class="muted">' + s + '</div></div>' + btn + '<button class="btn ghost sm" data-act="dockOff" aria-label="Zatvori">✕</button></div>';
+    return '<div class="dock" role="region"' + (me ? '' : ' style="bottom:16px"') + ' aria-label="' + t + '"><img src="sovica-192.png" alt="" width="44" height="44" style="border-radius:12px;flex:none"><div style="flex:1;min-width:0"><b>' + t + '</b><div class="muted">' + s + '</div></div>' + btn + '<button class="btn ghost sm" data-act="dockOff" aria-label="Zatvori">✕</button></div>';
   }
   function pushCard() {
     var h = '<div class="card"><b>Obavijest na zaključan zaslon</b>';
@@ -312,11 +315,11 @@
       '<label class="field">Tko si?<select id="lWho">' + STAFF.map(function (p) { return '<option>' + esc(p) + '</option>'; }).join('') + '<option value="__boss">Ravnateljica</option></select></label>' +
       '<label class="field">Broj mobitela<input id="lPhone" type="tel" inputmode="tel" placeholder="09x xxx xxxx" autocomplete="tel"></label>' +
       '<button class="btn dark" data-act="login">Uđi</button><div class="muted" id="lErr"></div></div>' +
-      '<div class="pad" style="padding-top:12px">' + installCard() + '</div><div class="note">Probna verzija: prijava je samo ime i broj mobitela, bez provjere.</div>';
+      '<div class="note">Probna verzija: prijava je samo ime i broj mobitela, bez provjere.</div>';
   }
   function render() {
     var app = $('app'), nav = $('nav');
-    if (!me) { nav.hidden = true; app.innerHTML = vLogin(); return; }
+    if (!me) { nav.hidden = true; app.innerHTML = vLogin() + dock(); return; }
     if (document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && app.contains(document.activeElement)) return; // ne diraj dok netko tipka
     var tabs = [['raspored', 'Raspored'], ['zamjene', 'Zamjene'], ['izostanak', 'Izostanak'], boss() ? ['pregled', 'Pregled'] : ['moje', 'Moje smjene']];
     if (view === 'moje' && boss()) view = 'pregled';
