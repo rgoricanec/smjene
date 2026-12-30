@@ -117,7 +117,7 @@
     var toks = data.tokens.filter(function (t) { return to === '*' ? t.name !== me.name : t.name === to; }).map(function (t) { return t.id; }).filter(function (t) { return t !== myToken; }).slice(0, 20);
     if (!toks.length) return;
     var clean = String(text).replace(/ \((Bolovanje|Godišnji|Ostalo)\)/g, '').slice(0, 240);
-    try { fetch(PUSH_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ tokens: toks, title: 'DV Sovica – smjene', body: clean }) }).catch(function () {}); } catch (e) {}
+    try { fetch(PUSH_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ tokens: toks, title: 'DV Sovice – smjene', body: clean }) }).catch(function () {}); } catch (e) {}
   }
   // E-mail obavijest (stiže i na zaključan mobitel preko aplikacije za poštu). Bez razloga izostanka u poruci.
   var BOSS_MAIL = 'dv.sovice@gmail.com', APP_URL = 'https://vrtic-smjene.web.app';
@@ -129,7 +129,7 @@
     var addr = direct || mailOf(to); if (!cloud || !addr || !window.fetch) return;
     var clean = String(text).replace(/ \((Bolovanje|Godišnji|Ostalo)\)/g, '').slice(0, 400);
     try { fetch('https://formsubmit.co/ajax/' + encodeURIComponent(addr), { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify({ _subject: 'DV Sovica – smjene: nova obavijest', _template: 'box', _captcha: 'false', Obavijest: clean, Od: me.name, Aplikacija: APP_URL }) }).catch(function () {}); } catch (e) {}
+      body: JSON.stringify({ _subject: 'DV Sovice – smjene: nova obavijest', _template: 'box', _captcha: 'false', Obavijest: clean, Od: me.name, Aplikacija: APP_URL }) }).catch(function () {}); } catch (e) {}
   }
   function notify(to, text, kind, extra) { if (to && to !== me.name) pushSend(to, text); if (to && to !== '*' && to !== me.name) sendMail(to, text); if (to && (to === '*' || to !== me.name)) save('notes', newId(), Object.assign({ to: to, text: text, kind: kind || 'info', by: me.name, at: Date.now(), seen: false }, extra || {})); }
   var KINDKEY = { swapreq: 'swapReq', swapres: 'swapRes', open: 'open', swapall: 'swapAll', absoff: 'absOff' };
@@ -296,7 +296,7 @@
     if (document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && app.contains(document.activeElement)) return; // ne diraj dok netko tipka
     var tabs = [['raspored', 'Raspored'], ['zamjene', 'Zamjene'], ['izostanak', 'Izostanak'], boss() ? ['pregled', 'Pregled'] : ['moje', 'Moje smjene']];
     if (view === 'moje' && boss()) view = 'pregled';
-    app.innerHTML = '<div class="top"><b style="font-size:17px">DV Sovica</b><div class="row"><button class="btn ' + (unseen() ? '' : 'ghost ') + 'sm" data-view="obavijesti" aria-label="Obavijesti">🔔' + (unseen() ? ' ' + unseen() : '') + '</button><button class="btn ghost sm" data-view="postavke" aria-label="Izbornik i postavke">☰</button></div></div>' +
+    app.innerHTML = '<div class="top"><b style="font-size:17px">DV Sovice</b><div class="row"><button class="btn ' + (unseen() ? '' : 'ghost ') + 'sm" data-view="obavijesti" aria-label="Obavijesti">🔔' + (unseen() ? ' ' + unseen() : '') + '</button><button class="btn ghost sm" data-view="postavke" aria-label="Izbornik i postavke">☰</button></div></div>' +
       ({ raspored: vRaspored, zamjene: vZamjene, izostanak: vIzostanak, moje: vMoje, pregled: vPregled, obavijesti: vObavijesti, postavke: vPostavke, profil: vProfil }[view] || vRaspored)() +
       '<div class="note">' + (cloud ? (fail ? 'Nema veze s bazom – provjerite internet.' : 'Podaci se dijele među svim mobitelima.') : 'Bez baze: podaci ostaju samo na ovom mobitelu.') + '</div>';
     nav.hidden = false;
