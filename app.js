@@ -243,7 +243,7 @@
   function vIzostanak() {
     var who = boss() ? '<label class="field">Tko izostaje<select id="aWho">' + STAFF.map(function (p) { return '<option>' + esc(p) + '</option>'; }).join('') + '</select></label>' : '';
     return '<div class="head"><div class="sub">Svima se smjene preslože same</div><h1>Javi izostanak</h1></div><div class="pad">' + who +
-      '<label class="field">Razlog<select id="aReason"><option>Bolovanje</option><option>Godišnji</option><option>Ostalo</option></select></label>' +
+      '<label class="field">Razlog<select id="aReason"><option>Bolovanje</option><option>Godišnji</option><option>Ostalo</option><option>Nem došla zbog rože</option></select></label>' +
       '<div class="row"><label class="field" style="flex:1">Od<input id="aFrom" type="date" value="' + workday(today) + '"></label><label class="field" style="flex:1">Do<input id="aTo" type="date" value="' + workday(today) + '"></label></div>' +
       '<label class="field">Napomena (nije obavezno)<input id="aNote" maxlength="120"></label>' +
       '<button class="btn dark" data-act="saveAbs">Pošalji svima</button><div class="lbl" style="margin-top:8px">Prijavljeni izostanci</div>' + absList() + '</div>';
