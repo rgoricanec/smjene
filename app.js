@@ -92,14 +92,14 @@
   }
   // ---------- prave push obavijesti (Firebase Cloud Messaging) ----------
   var PUSH_URL = 'https://script.google.com/macros/s/AKfycbx5v2sFphXblJhCM2yDIbShoECzYA9ihJWXCzRA-4T1j-xgCum81P0ODewwYbiYCgjDAQ/exec';   // adresa poslužitelja koji šalje push (Google Apps Script)
-  var msg = null, myToken = null;
+  var msg = null, myToken = null, pushErr = '';
   try { if (cloud && firebase.messaging && firebase.messaging.isSupported() && 'serviceWorker' in navigator && 'Notification' in window) msg = firebase.messaging(); } catch (e) {}
   function isIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent); }
   function enablePush(ask) {
     if (!msg || !me) return;
     var go = function () {
       navigator.serviceWorker.register('firebase-messaging-sw.js', { scope: 'firebase-cloud-messaging-push-scope' }).then(function (reg) { return msg.getToken({ serviceWorkerRegistration: reg }); })
-        .then(function (t) { if (t && me) { myToken = t; save('tokens', t, { name: me.name, at: Date.now() }); render(); } }).catch(function () {});
+        .then(function (t) { if (t && me) { myToken = t; pushErr = ''; save('tokens', t, { name: me.name, at: Date.now() }); render(); } else { pushErr = 'Mobitel nije vratio adresu za obavijesti.'; render(); } }).catch(function (e) { pushErr = String((e && e.message) || e).slice(0, 200); render(); });
     };
     if (Notification.permission === 'granted') go();
     else if (ask && Notification.permission !== 'denied') Notification.requestPermission().then(function (p) { if (p === 'granted') go(); render(); });
@@ -109,13 +109,18 @@
     try { if (!('Notification' in window) || Notification.permission !== 'granted' || !navigator.serviceWorker) return;
       navigator.serviceWorker.ready.then(function (reg) { reg.showNotification(title, { body: body, icon: 'sovica-192.png', badge: 'sovica-192.png' }); }).catch(function () {}); } catch (e) {}
   }
-  function selfNote(text) { localNote('DV Sovice – poslano ✓', text); }
+  function toast(text) {
+    var el = $('toast');
+    if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); el.style.cssText = 'position:fixed;top:12px;left:12px;right:12px;max-width:456px;margin:0 auto;z-index:50;background:#14532D;color:#fff;border-radius:14px;padding:14px 16px;font-weight:800;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.25)'; document.body.appendChild(el); }
+    el.textContent = '✓ ' + text; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { el.hidden = true; }, 6000);
+  }
+  function selfNote(text) { toast(text); localNote('DV Sovice – poslano ✓', text); }
   // Kad je aplikacija otvorena, sustav sam ne prikaže push – prikaži ga ručno.
   try { if (msg) msg.onMessage(function (p) { var n = (p && p.notification) || {}; localNote(n.title || 'DV Sovice – smjene', n.body || ''); }); } catch (e) {}
   function pushCard() {
     var h = '<div class="card"><b>Obavijest na zaključan zaslon</b>';
     if (!msg) h += '<div class="muted">' + (isIOS() && !standalone() ? 'Na iPhoneu prvo dodaj aplikaciju na početni zaslon (Dijeli → Dodaj na početni zaslon), otvori je s ikone i vrati se ovdje.' : 'Ovaj preglednik ne podržava push obavijesti.') + '</div>';
-    else if (Notification.permission === 'granted') h += '<span class="chip ok" style="align-self:flex-start">' + (myToken ? 'Uključeno na ovom mobitelu' : 'Uključujem…') + '</span>';
+    else if (Notification.permission === 'granted') h += '<span class="chip ' + (myToken ? 'ok' : 'am') + '" style="align-self:flex-start">' + (myToken ? 'Uključeno na ovom mobitelu' : pushErr ? 'Nije uspjelo' : 'Uključujem…') + '</span>' + (pushErr ? '<div class="muted">Greška: ' + esc(pushErr) + '</div><button class="btn ghost sm" data-act="push">Pokušaj ponovno</button>' : '');
     else if (Notification.permission === 'denied') h += '<div class="muted">Obavijesti su blokirane. U postavkama preglednika dopusti obavijesti za ovu stranicu.</div>';
     else h += '<div class="muted">Kad se promijeni tvoja smjena, mobitel zazvoni i pokaže poruku, i kad je aplikacija zatvorena.</div><button class="btn" data-act="push">Uključi obavijesti</button>';
     return h + '</div>';
@@ -379,7 +384,7 @@
       if (phone.length < 8) { $('lErr').textContent = 'Upiši broj mobitela.'; return; }
       me = { name: who === '__boss' ? 'Ravnateljica' : who, role: who === '__boss' ? 'ravnateljica' : 'odgojiteljica', phone: phone };
       try { localStorage.setItem('vrtic_me', JSON.stringify(me)); } catch (x) {}
-      loadSet(); enablePush(false);
+      loadSet(); enablePush(true);
       save('users', phone, { name: me.name, role: me.role, phone: phone, at: Date.now() });
       view = set.start === 'moje' && boss() ? 'pregled' : set.start;
     }
