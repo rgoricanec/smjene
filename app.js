@@ -98,7 +98,7 @@
   function enablePush(ask) {
     if (!msg || !me) return;
     var go = function () {
-      navigator.serviceWorker.register('firebase-messaging-sw.js', { scope: 'firebase-cloud-messaging-push-scope' }).then(function (reg) { return msg.getToken({ serviceWorkerRegistration: reg }); })
+      msg.getToken().catch(function () { return new Promise(function (ok) { setTimeout(ok, 2500); }).then(function () { return msg.getToken(); }); })
         .then(function (t) { if (t && me) { myToken = t; pushErr = ''; save('tokens', t, { name: me.name, at: Date.now() }); render(); } else { pushErr = 'Mobitel nije vratio adresu za obavijesti.'; render(); } }).catch(function (e) { pushErr = String((e && e.message) || e).slice(0, 200); render(); });
     };
     if (Notification.permission === 'granted') go();
