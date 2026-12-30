@@ -44,7 +44,7 @@
   // ---------- postavke (po korisnici, na ovom mobitelu) ----------
   var DEF = { theme: 'light', big: false, scope: 'all', v: 2, open: true, swapReq: true, swapRes: true, swapAll: false, absOff: false, mineFirst: true, aff: true, start: 'raspored', seenB: {} }, set = Object.assign({}, DEF);
   function setKey() { return 'vrtic_set_' + (me ? me.phone + '_' + me.name : ''); }
-  function loadSet() { set = Object.assign({}, DEF); try { var st = JSON.parse(localStorage.getItem(setKey()) || 'null'); if (st) { Object.assign(set, st); if (st.v !== 2) { set.v = 2; if (st.scope !== 'all') set.scope = 'custom'; } } } catch (e) {} applyLook(); }
+  function loadSet() { set = Object.assign({}, DEF); try { var st = JSON.parse(localStorage.getItem(setKey()) || 'null'); if (st) { Object.assign(set, st); if (st.v !== 2) { set.v = 2; if (st.scope !== 'all') set.scope = 'custom'; } } } catch (e) {} set.swapReq = true; applyLook(); }
   function saveSet() { try { localStorage.setItem(setKey(), JSON.stringify(set)); } catch (e) {} if (me) save('users', me.phone, { prefs: { scope: set.scope, open: set.open, swapReq: set.swapReq, swapRes: set.swapRes, swapAll: set.swapAll, absOff: set.absOff } }); applyLook(); }
   function applyLook() {
     var t = set.theme === 'auto' ? (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : set.theme;
@@ -58,7 +58,7 @@
       '<div class="lbl">Izgled</div><div class="card"><b>Tema</b>' + seg('theme', [['auto', 'Auto'], ['light', 'Dnevna'], ['dark', 'Noćna'], ['mono', 'Crno-bijela']]) + '</div>' +
       tog('big', 'Veća slova', 'Sve u aplikaciji malo veće') +
       '<div class="lbl">Obavijesti</div><div class="card"><b>Što želim dobivati</b>' + seg('scope', [['mine', 'Samo moje'], ['all', 'Sve'], ['custom', 'Po želji']]) + '<div class="muted">' + ({ mine: 'Samo moje: kad se mijenja moja smjena, kad me netko moli za zamjenu i odgovori na moje zamjene.', all: 'Sve: moje obavijesti i svaki izostanak, slobodna smjena i zamjena u vrtiću.', custom: 'Po želji: stavi kvačicu uz ono što želiš dobivati.' }[set.scope] || '') + '</div>' +
-      (set.scope === 'custom' ? chk('', 'Promjena moje smjene', 'Uvijek uključeno, da ne propustiš kad radiš drugačije') + chk('swapReq', 'Molba za zamjenu', 'Kad me kolegica moli da zamijenimo smjene') + chk('swapRes', 'Odgovor na moje zamjene', 'Kad kolegica ili ravnateljica odgovori') + chk('open', 'Izostanci i slobodne smjene', 'Kad netko izostane, da se mogu javiti da uskočim') + chk('swapAll', 'Zamjene u drugim skupinama', 'Kad druge dvije zamijene smjene') + chk('absOff', 'Otkazani izostanci', 'Kad se netko ipak vraća i vrijedi redovan raspored') : '') + '</div>' +
+      (set.scope === 'custom' ? chk('', 'Promjena moje smjene', 'Uvijek uključeno, da ne propustiš kad radiš drugačije') + chk('swapRes', 'Odgovor na moje zamjene', 'Kad kolegica ili ravnateljica odgovori') + chk('open', 'Izostanci i slobodne smjene', 'Kad netko izostane, da se mogu javiti da uskočim') + chk('swapAll', 'Zamjene u drugim skupinama', 'Kad druge dvije zamijene smjene') + chk('absOff', 'Otkazani izostanci', 'Kad se netko ipak vraća i vrijedi redovan raspored') : '') + '</div>' +
       '<div class="lbl">Raspored</div>' + tog('aff', 'Poruka dana', 'Lijepa misao o odgojiteljicama na dnu rasporeda') + tog('mineFirst', 'Moja skupina prva', 'Na rasporedu je moja skupina na vrhu') +
       '<div class="card"><b>Početni ekran</b>' + seg('start', [['raspored', 'Raspored'], [boss() ? 'pregled' : 'moje', boss() ? 'Pregled' : 'Moje smjene'], ['obavijesti', 'Obavijesti']]) + '</div>' +
       installCard() + '<div class="lbl">Obavijesti na zaključan mobitel</div>' + pushCard() + '<div class="card"><label class="field" style="background:var(--bg)">Moj e-mail<input id="pEmail" type="email" inputmode="email" autocomplete="email" placeholder="ime@gmail.com" value="' + esc(set.email || (boss() ? BOSS_MAIL : '')) + '"></label><button class="btn" data-act="saveEmail">Spremi e-mail</button><div class="muted">Kad se promijeni tvoja smjena, stiže ti i e-mail, pa ga vidiš i na zaključanom mobitelu. Prvi put stiže poruka za potvrdu adrese – u njoj dodirni "Activate".</div></div>' +
@@ -98,8 +98,9 @@
   function enablePush(ask) {
     if (!msg || !me) return;
     var go = function () {
-      msg.getToken().catch(function () { return new Promise(function (ok) { setTimeout(ok, 2500); }).then(function () { return msg.getToken(); }); })
-        .then(function (t) { if (t && me) { myToken = t; pushErr = ''; save('tokens', t, { name: me.name, at: Date.now() }); render(); } else { pushErr = 'Mobitel nije vratio adresu za obavijesti.'; render(); } }).catch(function (e) { pushErr = String((e && e.message) || e).slice(0, 200); render(); });
+      var tok = function () { return navigator.serviceWorker.ready.then(function (reg) { return Promise.resolve(reg.update && reg.update()).catch(function () {}).then(function () { return msg.getToken({ serviceWorkerRegistration: reg }); }); }); };
+      tok().catch(function () { return new Promise(function (ok) { setTimeout(ok, 2500); }).then(tok); })
+        .then(function (t) { if (t && me) { myToken = t; pushErr = ''; save('tokens', t, { name: me.name, at: Date.now() }); if (ask) { toast('Obavijesti su uključene na ovom mobitelu.'); localNote('DV Sovice – smjene', 'Obavijesti su uključene ✓ Ovako će izgledati kad se promijeni smjena.'); } render(); } else { pushErr = 'Mobitel nije vratio adresu za obavijesti.'; render(); } }).catch(function (e) { pushErr = String((e && e.message) || e).slice(0, 200); render(); });
     };
     if (Notification.permission === 'granted') go();
     else if (ask && Notification.permission !== 'denied') Notification.requestPermission().then(function (p) { if (p === 'granted') go(); render(); });
@@ -116,7 +117,6 @@
   }
   function selfNote(text) { toast(text); localNote('DV Sovice – poslano ✓', text); }
   // Kad je aplikacija otvorena, sustav sam ne prikaže push – prikaži ga ručno.
-  try { if (msg) msg.onMessage(function (p) { var n = (p && p.notification) || {}; localNote(n.title || 'DV Sovice – smjene', n.body || ''); }); } catch (e) {}
   // Traka prilijepljena iznad donjeg izbornika: uključivanje obavijesti ili instalacija
   var dockOff = false;
   function dock() {
@@ -352,9 +352,10 @@
     }
     else if (ds.act === 'saveEmail') {
       var em = ($('pEmail').value || '').trim();
-      if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return;
+      if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { toast('Adresa nije ispravna – provjeri je i pokušaj ponovno.'); return; }
       set.email = em; saveSet(); save('users', me.phone, { email: em });
       if (em) sendMail(me.name, 'E-mail obavijesti su uključene za: ' + me.name + '.', em);
+      toast(em ? 'E-mail spremljen: ' + em + '. Stiže probna poruka – ako je prva, u njoj dodirni "Activate".' : 'E-mail obavijesti su isključene.');
     }
     else if (ds.act === 'seenAll') { myNotes().forEach(function (n) { if (n.to === '*') set.seenB[n.id] = 1; else if (!n.seen) save('notes', n.id, { seen: true }); }); saveSet(); }
     else if (ds.offer) {
