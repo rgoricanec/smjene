@@ -61,12 +61,21 @@
       (set.scope === 'custom' ? chk('', 'Promjena moje smjene', 'Uvijek uključeno, da ne propustiš kad radiš drugačije') + chk('swapReq', 'Molba za zamjenu', 'Kad me kolegica moli da zamijenimo smjene') + chk('swapRes', 'Odgovor na moje zamjene', 'Kad kolegica ili ravnateljica odgovori') + chk('open', 'Izostanci i slobodne smjene', 'Kad netko izostane, da se mogu javiti da uskočim') + chk('swapAll', 'Zamjene u drugim skupinama', 'Kad druge dvije zamijene smjene') + chk('absOff', 'Otkazani izostanci', 'Kad se netko ipak vraća i vrijedi redovan raspored') : '') + '</div>' +
       '<div class="lbl">Raspored</div>' + tog('aff', 'Poruka dana', 'Lijepa misao o odgojiteljicama na dnu rasporeda') + tog('mineFirst', 'Moja skupina prva', 'Na rasporedu je moja skupina na vrhu') +
       '<div class="card"><b>Početni ekran</b>' + seg('start', [['raspored', 'Raspored'], [boss() ? 'pregled' : 'moje', boss() ? 'Pregled' : 'Moje smjene'], ['obavijesti', 'Obavijesti']]) + '</div>' +
-      '<div class="lbl">Obavijesti na zaključan mobitel</div><div class="card"><label class="field" style="background:var(--bg)">Moj e-mail<input id="pEmail" type="email" inputmode="email" autocomplete="email" placeholder="ime@gmail.com" value="' + esc(set.email || (boss() ? BOSS_MAIL : '')) + '"></label><button class="btn" data-act="saveEmail">Spremi e-mail</button><div class="muted">Kad se promijeni tvoja smjena, stiže ti i e-mail, pa ga vidiš i na zaključanom mobitelu. Prvi put stiže poruka za potvrdu adrese – u njoj dodirni "Activate".</div></div>' +
+      installCard() + '<div class="lbl">Obavijesti na zaključan mobitel</div><div class="card"><label class="field" style="background:var(--bg)">Moj e-mail<input id="pEmail" type="email" inputmode="email" autocomplete="email" placeholder="ime@gmail.com" value="' + esc(set.email || (boss() ? BOSS_MAIL : '')) + '"></label><button class="btn" data-act="saveEmail">Spremi e-mail</button><div class="muted">Kad se promijeni tvoja smjena, stiže ti i e-mail, pa ga vidiš i na zaključanom mobitelu. Prvi put stiže poruka za potvrdu adrese – u njoj dodirni "Activate".</div></div>' +
       '<div class="lbl">Račun</div><button class="btn ghost" data-act="seenAll">Označi sve obavijesti kao viđene</button><button class="btn ghost" data-act="logout">Odjava</button></div>';
   }
 
   // ---------- obavijesti ----------
-  var flash = null, prevView = null, profWho = null;
+  var flash = null, prevView = null, profWho = null, installEvt = null, installHelp = false;
+  // ---------- instalacija na početni zaslon ----------
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; render(); });
+  function standalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone; }
+  function installCard() {
+    if (standalone()) return '';
+    return '<div class="card"><b>Aplikacija na mobitelu</b><div class="muted">Stavi ikonu na početni zaslon, pa se otvara kao prava aplikacija.</div><button class="btn" data-act="install">Instaliraj na mobitel</button>' +
+      (installHelp ? '<div class="muted"><b>Android (Chrome):</b> tri točkice ⋮ gore desno → "Dodaj na početni zaslon" ili "Instaliraj aplikaciju".<br><b>iPhone (Safari):</b> gumb Dijeli (kvadrat sa strelicom) → "Dodaj na početni zaslon".</div>' : '') + '</div>';
+  }
   // ---------- profil odgojiteljice ----------
   function vProfil() {
     var p = profWho, g = groupOf(p), u = data.users.filter(function (x) { return x.name === p && x.phone; }).sort(function (x, y) { return (y.at || 0) - (x.at || 0); })[0];
@@ -249,7 +258,7 @@
       '<label class="field">Tko si?<select id="lWho">' + STAFF.map(function (p) { return '<option>' + esc(p) + '</option>'; }).join('') + '<option value="__boss">Ravnateljica</option></select></label>' +
       '<label class="field">Broj mobitela<input id="lPhone" type="tel" inputmode="tel" placeholder="09x xxx xxxx" autocomplete="tel"></label>' +
       '<button class="btn dark" data-act="login">Uđi</button><div class="muted" id="lErr"></div></div>' +
-      '<div class="note">Probna verzija: prijava je samo ime i broj mobitela, bez provjere.</div>';
+      '<div class="pad" style="padding-top:12px">' + installCard() + '</div><div class="note">Probna verzija: prijava je samo ime i broj mobitela, bez provjere.</div>';
   }
   function render() {
     var app = $('app'), nav = $('nav');
@@ -276,6 +285,9 @@
     else if (ds.tog) { set[ds.tog] = !set[ds.tog]; saveSet(); }
     else if (ds.seenb !== undefined) { set.seenB[ds.seenb] = 1; saveSet(); }
     else if (ds.act === 'aff') { affN++; }
+    else if (ds.act === 'install') {
+      if (installEvt) { installEvt.prompt(); installEvt = null; } else installHelp = true;
+    }
     else if (ds.act === 'saveEmail') {
       var em = ($('pEmail').value || '').trim();
       if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return;
