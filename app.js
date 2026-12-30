@@ -91,7 +91,7 @@
       (other.length ? '<div class="lbl">Ostali izostanci</div><div class="card">' + other.map(function (x) { return line(x, own ? x.reason : 'Izostanak'); }).join('') + '</div>' : '') + '</div>';
   }
   // ---------- prave push obavijesti (Firebase Cloud Messaging) ----------
-  var PUSH_URL = '';   // adresa poslužitelja koji šalje push (Google Apps Script)
+  var PUSH_URL = 'https://script.google.com/macros/s/AKfycbx5v2sFphXblJhCM2yDIbShoECzYA9ihJWXCzRA-4T1j-xgCum81P0ODewwYbiYCgjDAQ/exec';   // adresa poslužitelja koji šalje push (Google Apps Script)
   var msg = null, myToken = null;
   try { if (cloud && firebase.messaging && firebase.messaging.isSupported() && 'serviceWorker' in navigator && 'Notification' in window) msg = firebase.messaging(); } catch (e) {}
   function isIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent); }
