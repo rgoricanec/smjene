@@ -383,7 +383,7 @@
     else if (ds.act === 'saveSwap') {
       var d = $('sDate').value; if (!d || !isWorkday(d)) return;
       if (boss()) { var sg = GROUPS.filter(function (g) { return g.id === $('sGroup').value; })[0]; [sg.a, sg.b].forEach(function (p) { notify(p, 'Ravnateljica je zamijenila smjene: ' + sg.a + ' ⇄ ' + sg.b + ', ' + fmtD(d)); }); notify('*', 'Zamjena smjena: ' + sg.a + ' ⇄ ' + sg.b + ', ' + fmtD(d), 'swapall', { who: [sg.a, sg.b] }); save('swaps', newId(), { date: d, group: sg.id, by: sg.a, to: sg.b, status: 'odobreno', at: Date.now() }); }
-      else notify(partner(me.name), me.name + ' te moli za zamjenu smjene ' + fmtD(d) + '. Otvori Zamjene i odgovori.', 'swapreq'), save('swaps', newId(), { date: d, group: groupOf(me.name).id, by: me.name, to: partner(me.name), status: 'kolegica', at: Date.now() });
+      else notify('Ravnateljica', me.name + ' traži zamjenu smjene s ' + partner(me.name) + ', ' + fmtD(d) + ' Čeka se odgovor kolegice.'), notify(partner(me.name), me.name + ' te moli za zamjenu smjene ' + fmtD(d) + '. Otvori Zamjene i odgovori.', 'swapreq'), save('swaps', newId(), { date: d, group: groupOf(me.name).id, by: me.name, to: partner(me.name), status: 'kolegica', at: Date.now() });
     }
     render();
   });
