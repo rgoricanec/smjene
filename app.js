@@ -61,6 +61,7 @@
       (set.scope === 'custom' ? chk('', 'Promjena moje smjene', 'Uvijek uključeno, da ne propustiš kad radiš drugačije') + chk('swapReq', 'Molba za zamjenu', 'Kad me kolegica moli da zamijenimo smjene') + chk('swapRes', 'Odgovor na moje zamjene', 'Kad kolegica ili ravnateljica odgovori') + chk('open', 'Izostanci i slobodne smjene', 'Kad netko izostane, da se mogu javiti da uskočim') + chk('swapAll', 'Zamjene u drugim skupinama', 'Kad druge dvije zamijene smjene') + chk('absOff', 'Otkazani izostanci', 'Kad se netko ipak vraća i vrijedi redovan raspored') : '') + '</div>' +
       '<div class="lbl">Raspored</div>' + tog('aff', 'Poruka dana', 'Lijepa misao o odgojiteljicama na dnu rasporeda') + tog('mineFirst', 'Moja skupina prva', 'Na rasporedu je moja skupina na vrhu') +
       '<div class="card"><b>Početni ekran</b>' + seg('start', [['raspored', 'Raspored'], [boss() ? 'pregled' : 'moje', boss() ? 'Pregled' : 'Moje smjene'], ['obavijesti', 'Obavijesti']]) + '</div>' +
+      '<div class="lbl">Obavijesti na zaključan mobitel</div><div class="card"><label class="field" style="background:var(--bg)">Moj e-mail<input id="pEmail" type="email" inputmode="email" autocomplete="email" placeholder="ime@gmail.com" value="' + esc(set.email || (boss() ? BOSS_MAIL : '')) + '"></label><button class="btn" data-act="saveEmail">Spremi e-mail</button><div class="muted">Kad se promijeni tvoja smjena, stiže ti i e-mail, pa ga vidiš i na zaključanom mobitelu. Prvi put stiže poruka za potvrdu adrese – u njoj dodirni "Activate".</div></div>' +
       '<div class="lbl">Račun</div><button class="btn ghost" data-act="seenAll">Označi sve obavijesti kao viđene</button><button class="btn ghost" data-act="logout">Odjava</button></div>';
   }
 
@@ -80,7 +81,19 @@
       '<div class="lbl">Godišnji</div>' + (go.length ? '<div class="card">' + go.map(function (x) { return line(x, 'Godišnji odmor'); }).join('') + '</div>' : '<div class="muted">Nema upisanog godišnjeg.</div>') +
       (other.length ? '<div class="lbl">Ostali izostanci</div><div class="card">' + other.map(function (x) { return line(x, own ? x.reason : 'Izostanak'); }).join('') + '</div>' : '') + '</div>';
   }
-  function notify(to, text, kind, extra) { if (to && (to === '*' || to !== me.name)) save('notes', newId(), Object.assign({ to: to, text: text, kind: kind || 'info', by: me.name, at: Date.now(), seen: false }, extra || {})); }
+  // E-mail obavijest (stiže i na zaključan mobitel preko aplikacije za poštu). Bez razloga izostanka u poruci.
+  var BOSS_MAIL = 'dv.sovice@gmail.com', APP_URL = 'https://vrtic-smjene.web.app';
+  function mailOf(name) {
+    var u = data.users.filter(function (x) { return x.name === name && x.email; }).sort(function (x, y) { return (y.at || 0) - (x.at || 0); })[0];
+    return u ? u.email : (name === 'Ravnateljica' ? BOSS_MAIL : '');
+  }
+  function sendMail(to, text, direct) {
+    var addr = direct || mailOf(to); if (!cloud || !addr || !window.fetch) return;
+    var clean = String(text).replace(/ \((Bolovanje|Godišnji|Ostalo)\)/g, '').slice(0, 400);
+    try { fetch('https://formsubmit.co/ajax/' + encodeURIComponent(addr), { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ _subject: 'DV Sovica – smjene: nova obavijest', _template: 'box', _captcha: 'false', Obavijest: clean, Od: me.name, Aplikacija: APP_URL }) }).catch(function () {}); } catch (e) {}
+  }
+  function notify(to, text, kind, extra) { if (to && to !== '*' && to !== me.name) sendMail(to, text); if (to && (to === '*' || to !== me.name)) save('notes', newId(), Object.assign({ to: to, text: text, kind: kind || 'info', by: me.name, at: Date.now(), seen: false }, extra || {})); }
   var KINDKEY = { swapreq: 'swapReq', swapres: 'swapRes', open: 'open', swapall: 'swapAll', absoff: 'absOff' };
   function wantK(n) { var k = KINDKEY[n.kind]; return set.scope !== 'custom' || !k || !!set[k]; }
   function visible(n) { if (n.to === me.name) return wantK(n); if (n.to !== '*' || n.by === me.name || (n.who || []).indexOf(me.name) >= 0) return false; return set.scope !== 'mine' && wantK(n); }
@@ -263,6 +276,12 @@
     else if (ds.tog) { set[ds.tog] = !set[ds.tog]; saveSet(); }
     else if (ds.seenb !== undefined) { set.seenB[ds.seenb] = 1; saveSet(); }
     else if (ds.act === 'aff') { affN++; }
+    else if (ds.act === 'saveEmail') {
+      var em = ($('pEmail').value || '').trim();
+      if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return;
+      set.email = em; saveSet(); save('users', me.phone, { email: em });
+      if (em) sendMail(me.name, 'E-mail obavijesti su uključene za: ' + me.name + '.', em);
+    }
     else if (ds.act === 'seenAll') { myNotes().forEach(function (n) { if (n.to === '*') set.seenB[n.id] = 1; else if (!n.seen) save('notes', n.id, { seen: true }); }); saveSet(); }
     else if (ds.offer) {
       var ab = data.absences.filter(function (x) { return x.id === ds.offer; })[0];
