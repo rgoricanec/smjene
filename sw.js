@@ -1,5 +1,5 @@
 // Service worker: instalacija aplikacije, rad bez mreže (zadnja viđena verzija) i push obavijesti.
-var CACHE = 'smjene-v2';
+var CACHE = 'smjene-v3';
 self.addEventListener('install', function (e) { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
 self.addEventListener('fetch', function (e) {
@@ -13,7 +13,7 @@ self.addEventListener('fetch', function (e) {
 self.addEventListener('push', function (e) {
   var d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) {}
   var n = d.notification || {}, x = d.data || {};
-  e.waitUntil(self.registration.showNotification(n.title || x.title || 'DV Sovice – smjene', { body: n.body || x.body || '', icon: 'sovica-192.png', badge: 'sovica-192.png' }));
+  e.waitUntil(self.registration.showNotification(n.title || x.title || 'DV Sovice – smjene', { body: n.body || x.body || '', icon: 'sovica-192.png', badge: 'badge.png' }));
 });
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();

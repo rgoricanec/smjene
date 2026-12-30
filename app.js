@@ -108,7 +108,7 @@
   // Potvrda pošiljateljici: obavijest na njezinom mobitelu da je poruka otišla.
   function localNote(title, body) {
     try { if (!('Notification' in window) || Notification.permission !== 'granted' || !navigator.serviceWorker) return;
-      navigator.serviceWorker.ready.then(function (reg) { reg.showNotification(title, { body: body, icon: 'sovica-192.png', badge: 'sovica-192.png' }); }).catch(function () {}); } catch (e) {}
+      navigator.serviceWorker.ready.then(function (reg) { reg.showNotification(title, { body: body, icon: 'sovica-192.png', badge: 'badge.png' }); }).catch(function () {}); } catch (e) {}
   }
   function toast(text) {
     var el = $('toast');
