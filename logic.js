@@ -37,11 +37,13 @@ function daySchedule(d, absences, swaps) {
   var odd = ((weekIdx(d) % 2) + 2) % 2 === 1, out = {};
   GROUPS.forEach(function (g) {
     var first = odd ? g.b : g.a, second = odd ? g.a : g.b;
-    var sw = (swaps || []).some(function (s) { return s.status === 'odobreno' && s.date === d && s.group === g.id; });
+    var sw = (swaps || []).some(function (s) { return s.status === 'odobreno' && s.date === d && s.group === g.id && !s.cover; });
     if (sw) { var x = first; first = second; second = x; }
     out[g.id] = { g: g, swapped: sw, rows: [
       { p: first, slot: 1, t: g.s1.slice(), base: g.s1.slice() },
       { p: second, slot: 2, t: g.s2.slice(), base: g.s2.slice() }] };
+    // odobrena zamjena s kolegicom iz druge skupine: ona taj dan radi smjenu umjesto one koja je tražila
+    (swaps || []).forEach(function (s) { if (s.status === 'odobreno' && s.date === d && s.group === g.id && s.cover) out[g.id].rows.forEach(function (r) { if (r.p === s.by) { r.coverFor = s.by; r.p = s.cover; } }); });
     out[g.id].rows.forEach(function (r) {
       r.absent = (absences || []).some(function (a) { return a.person === r.p && a.from <= d && d <= a.to; });
     });

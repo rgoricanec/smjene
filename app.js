@@ -104,6 +104,14 @@
     if (Notification.permission === 'granted') go();
     else if (ask && Notification.permission !== 'denied') Notification.requestPermission().then(function (p) { if (p === 'granted') go(); render(); });
   }
+  // Potvrda pošiljateljici: obavijest na njezinom mobitelu da je poruka otišla.
+  function localNote(title, body) {
+    try { if (!('Notification' in window) || Notification.permission !== 'granted' || !navigator.serviceWorker) return;
+      navigator.serviceWorker.ready.then(function (reg) { reg.showNotification(title, { body: body, icon: 'sovica-192.png', badge: 'sovica-192.png' }); }).catch(function () {}); } catch (e) {}
+  }
+  function selfNote(text) { localNote('DV Sovice – poslano ✓', text); }
+  // Kad je aplikacija otvorena, sustav sam ne prikaže push – prikaži ga ručno.
+  try { if (msg) msg.onMessage(function (p) { var n = (p && p.notification) || {}; localNote(n.title || 'DV Sovice – smjene', n.body || ''); }); } catch (e) {}
   function pushCard() {
     var h = '<div class="card"><b>Obavijest na zaključan zaslon</b>';
     if (!msg) h += '<div class="muted">' + (isIOS() && !standalone() ? 'Na iPhoneu prvo dodaj aplikaciju na početni zaslon (Dijeli → Dodaj na početni zaslon), otvori je s ikone i vrati se ovdje.' : 'Ovaj preglednik ne podržava push obavijesti.') + '</div>';
@@ -178,7 +186,7 @@
   function shiftRow(r) {
     if (r.absent) return '<div class="shift sx"><div class="t">izostanak</div><button class="n nb" data-prof="' + esc(r.p) + '">' + esc(r.p) + '</button></div>';
     var ot = overtime(r.t), ch = r.why ? '<span class="chip am">' + (ot ? '+' + fmtH(ot) + ' → ' + fmtH(credited(r.t)) : 'pomaknuto') + '</span>' : '';
-    return '<div class="shift s' + r.slot + '"><div class="t">' + r.t[0] + ' – ' + r.t[1] + '</div><button class="n nb" data-prof="' + esc(r.p) + '">' + esc(r.p) + (me && r.p === me.name ? ' (ja)' : '') + '</button>' + ch + '</div>';
+    return '<div class="shift s' + r.slot + '"><div class="t">' + r.t[0] + ' – ' + r.t[1] + '</div><button class="n nb" data-prof="' + esc(r.p) + '">' + esc(r.p) + (me && r.p === me.name ? ' (ja)' : '') + (r.coverFor ? ' · umjesto ' + esc(r.coverFor.split(' ')[0]) : '') + '</button>' + ch + '</div>';
   }
   // ---------- poruka dana ----------
   var AFF = [
@@ -241,13 +249,14 @@
       '<button class="btn dark" data-act="saveAbs">Pošalji svima</button><div class="lbl" style="margin-top:8px">Prijavljeni izostanci</div>' + absList() + '</div>';
   }
   function swapCard(s) {
-    var st = { kolegica: ['Čeka kolegicu', 'am'], ravnateljica: ['Čeka ravnateljicu', 'am'], odobreno: ['Odobreno', 'ok'], odbijeno: ['Odbijeno', 'rd'] }[s.status] || ['?', 'am'];
+    var st = { kolegica: ['Čeka kolegicu', 'am'], ravnateljica: ['Čeka ravnateljicu', 'am'], odobreno: ['Odobreno', 'ok'], odbijeno: ['Odbijeno', 'rd'], otvoreno: ['Traži se zamjena', 'rd'] }[s.status] || ['?', 'am'];
     var btn = '';
-    if (s.status === 'kolegica' && me.name === s.to) btn = '<div class="row"><button class="btn sm" style="flex:1" data-sw="' + esc(s.id) + '" data-st="ravnateljica">Prihvaćam</button><button class="btn ghost sm" style="flex:1" data-sw="' + esc(s.id) + '" data-st="odbijeno">Ne mogu</button></div>';
+    if (s.status === 'kolegica' && me.name === s.to) btn = '<div class="row"><button class="btn sm" style="flex:1" data-sw="' + esc(s.id) + '" data-st="ravnateljica">Prihvaćam</button><button class="btn ghost sm" style="flex:1" data-sw="' + esc(s.id) + '" data-st="otvoreno">Ne mogu</button></div>';
+    if (s.status === 'otvoreno' && !boss() && me.name !== s.by && me.name !== s.to) btn = '<button class="btn sm" data-cover="' + esc(s.id) + '">Mogu ja zamijeniti</button>';
     if (s.status === 'ravnateljica' && boss()) btn = '<div class="row"><button class="btn sm" style="flex:1" data-sw="' + esc(s.id) + '" data-st="odobreno">Odobri</button><button class="btn ghost sm" style="flex:1" data-sw="' + esc(s.id) + '" data-st="odbijeno">Odbij</button></div>';
     if ((s.by === me.name || boss()) && !btn) btn = '<button class="btn ghost sm" data-delsw="' + esc(s.id) + '">Obriši</button>';
     var g = GROUPS.filter(function (x) { return x.id === s.group; })[0];
-    return '<div class="card"><div class="between"><span class="chip ' + st[1] + '">' + st[0] + '</span><span class="muted">' + fmtD(s.date) + '</span></div><b>' + esc(s.by) + ' ⇄ ' + esc(s.to) + '</b><div class="muted">' + (g ? g.name : '') + ' · zamjena 1. i 2. smjene taj dan</div>' + btn + '</div>';
+    return '<div class="card"><div class="between"><span class="chip ' + st[1] + '">' + st[0] + '</span><span class="muted">' + fmtD(s.date) + '</span></div><b>' + esc(s.by) + ' ⇄ ' + esc(s.cover || s.to) + '</b><div class="muted">' + (g ? g.name : '') + (s.cover ? ' · ' + esc(s.cover) + ' radi smjenu umjesto ' + esc(s.by) : s.status === 'otvoreno' ? ' · ' + esc(s.to) + ' ne može – može se javiti bilo tko' : ' · zamjena 1. i 2. smjene taj dan') + '</div>' + btn + '</div>';
   }
   function vZamjene() {
     var l = data.swaps.filter(function (s) { return s.date >= addDays(today, -7); }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
@@ -328,7 +337,7 @@
     else if (ds.act === 'seenAll') { myNotes().forEach(function (n) { if (n.to === '*') set.seenB[n.id] = 1; else if (!n.seen) save('notes', n.id, { seen: true }); }); saveSet(); }
     else if (ds.offer) {
       var ab = data.absences.filter(function (x) { return x.id === ds.offer; })[0];
-      if (ab) { var wh = ab.person + ', ' + rangeTxt(ab.from, ab.to); save('offers', newId(), { absId: ab.id, person: me.name, what: 'Može uskočiti: ' + wh, status: 'ceka', at: Date.now() }); notify('Ravnateljica', me.name + ' se javila da može uskočiti (' + wh + ').'); set.seenB[ds.note] = 1; saveSet(); }
+      if (ab) { var wh = ab.person + ', ' + rangeTxt(ab.from, ab.to); save('offers', newId(), { absId: ab.id, person: me.name, what: 'Može uskočiti: ' + wh, status: 'ceka', at: Date.now() }); notify('Ravnateljica', me.name + ' se javila da može uskočiti (' + wh + ').'); selfNote('Javila si se da možeš uskočiti. Ravnateljica je obaviještena.'); set.seenB[ds.note] = 1; saveSet(); }
     }
     else if (ds.accept) {
       var fo = data.offers.filter(function (x) { return x.id === ds.accept; })[0];
@@ -343,15 +352,26 @@
       del('absences', ds.delabs);
     }
     else if (ds.delsw) { del('swaps', ds.delsw); }
+    else if (ds.cover) {
+      var cs = data.swaps.filter(function (x) { return x.id === ds.cover; })[0];
+      if (cs && cs.status === 'otvoreno') {
+        notify(cs.by, me.name + ' može preuzeti tvoju smjenu ' + fmtD(cs.date) + ' Čeka se ravnateljica.', 'swapres');
+        notify('Ravnateljica', 'Zamjena čeka vaše odobrenje: ' + me.name + ' radi umjesto ' + cs.by + ', ' + fmtD(cs.date));
+        save('swaps', cs.id, { status: 'ravnateljica', cover: me.name });
+        selfNote('Javila si se za zamjenu. Čeka se odobrenje ravnateljice.');
+      }
+    }
     else if (ds.sw) {
       var sw = data.swaps.filter(function (x) { return x.id === ds.sw; })[0];
       if (sw) {
-        var what = sw.by + ' ⇄ ' + sw.to + ', ' + fmtD(sw.date);
+        var oth = sw.cover || sw.to, what = sw.by + ' ⇄ ' + oth + ', ' + fmtD(sw.date);
+        if (ds.st === 'otvoreno') { notify(sw.by, sw.to + ' ne može zamijeniti ' + fmtD(sw.date) + ' Zahtjev je poslan svim kolegicama.', 'swapres'); notify('*', sw.by + ' traži zamjenu smjene ' + fmtD(sw.date) + ' Tko može? Otvori Zamjene.', 'open', { who: [sw.by, sw.to] }); notify('Ravnateljica', sw.to + ' ne može zamijeniti s ' + sw.by + ', ' + fmtD(sw.date) + ' Zahtjev je otvoren za sve.'); }
         if (ds.st === 'ravnateljica') { notify('Ravnateljica', 'Zamjena čeka vaše odobrenje: ' + what); notify(sw.by, sw.to + ' je prihvatila zamjenu za ' + fmtD(sw.date) + ' Čeka se ravnateljica.', 'swapres'); }
-        if (ds.st === 'odobreno') [sw.by, sw.to].forEach(function (p) { notify(p, 'Zamjena odobrena: ' + what + ' Taj dan mijenjate 1. i 2. smjenu.', 'swapres'); }), notify('*', 'Zamjena smjena: ' + what, 'swapall', { who: [sw.by, sw.to] });
-        if (ds.st === 'odbijeno') [sw.by, sw.to].forEach(function (p) { notify(p, 'Zamjena odbijena: ' + what + ' Raspored ostaje isti.', 'swapres'); });
+        if (ds.st === 'odobreno') [sw.by, oth].forEach(function (p) { notify(p, 'Zamjena odobrena: ' + what + (sw.cover ? ' ' + sw.cover + ' radi smjenu umjesto ' + sw.by + '.' : ' Taj dan mijenjate 1. i 2. smjenu.'), 'swapres'); }), notify('*', 'Zamjena smjena: ' + what, 'swapall', { who: [sw.by, oth] });
+        if (ds.st === 'odbijeno') [sw.by, oth].forEach(function (p) { notify(p, 'Zamjena odbijena: ' + what + ' Raspored ostaje isti.', 'swapres'); });
       }
       save('swaps', ds.sw, { status: ds.st });
+      selfNote('Tvoj odgovor na zamjenu je poslan.');
     }
     else if (ds.act === 'logout') { if (myToken) { del('tokens', myToken); myToken = null; } me = null; set = Object.assign({}, DEF); applyLook(); try { localStorage.removeItem('vrtic_me'); } catch (x) {} }
     else if (ds.act === 'login') {
@@ -378,12 +398,13 @@
       var absId = newId();
       notify('*', abs.person + ' izostaje ' + rangeTxt(from, to) + ' Tko može uskočiti?', 'open', { absId: absId });
       save('absences', absId, abs);
+      selfNote('Izostanak je javljen: ' + abs.person + ', ' + rangeTxt(from, to) + ' Svi su obaviješteni.');
       day = workday(from); view = 'raspored';
     }
     else if (ds.act === 'saveSwap') {
       var d = $('sDate').value; if (!d || !isWorkday(d)) return;
       if (boss()) { var sg = GROUPS.filter(function (g) { return g.id === $('sGroup').value; })[0]; [sg.a, sg.b].forEach(function (p) { notify(p, 'Ravnateljica je zamijenila smjene: ' + sg.a + ' ⇄ ' + sg.b + ', ' + fmtD(d)); }); notify('*', 'Zamjena smjena: ' + sg.a + ' ⇄ ' + sg.b + ', ' + fmtD(d), 'swapall', { who: [sg.a, sg.b] }); save('swaps', newId(), { date: d, group: sg.id, by: sg.a, to: sg.b, status: 'odobreno', at: Date.now() }); }
-      else notify('Ravnateljica', me.name + ' traži zamjenu smjene s ' + partner(me.name) + ', ' + fmtD(d) + ' Čeka se odgovor kolegice.'), notify(partner(me.name), me.name + ' te moli za zamjenu smjene ' + fmtD(d) + '. Otvori Zamjene i odgovori.', 'swapreq'), save('swaps', newId(), { date: d, group: groupOf(me.name).id, by: me.name, to: partner(me.name), status: 'kolegica', at: Date.now() });
+      else selfNote('Zahtjev za zamjenu je poslan za ' + fmtD(d) + ' Čeka se odgovor.'), notify('Ravnateljica', me.name + ' traži zamjenu smjene s ' + partner(me.name) + ', ' + fmtD(d) + ' Čeka se odgovor kolegice.'), notify(partner(me.name), me.name + ' te moli za zamjenu smjene ' + fmtD(d) + '. Otvori Zamjene i odgovori.', 'swapreq'), save('swaps', newId(), { date: d, group: groupOf(me.name).id, by: me.name, to: partner(me.name), status: 'kolegica', at: Date.now() });
     }
     render();
   });
