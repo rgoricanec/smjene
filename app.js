@@ -117,6 +117,17 @@
   function selfNote(text) { toast(text); localNote('DV Sovice – poslano ✓', text); }
   // Kad je aplikacija otvorena, sustav sam ne prikaže push – prikaži ga ručno.
   try { if (msg) msg.onMessage(function (p) { var n = (p && p.notification) || {}; localNote(n.title || 'DV Sovice – smjene', n.body || ''); }); } catch (e) {}
+  // Traka prilijepljena iznad donjeg izbornika: uključivanje obavijesti ili instalacija
+  var dockOff = false;
+  function dock() {
+    if (!me || dockOff || view === 'postavke') return '';
+    var t = '', s = '', btn = '';
+    if (msg && Notification.permission === 'default') { t = 'Uključi obavijesti'; s = 'Mobitel ti javi čim se promijeni tvoja smjena.'; btn = '<button class="btn sm" data-act="push">Uključi</button>'; }
+    else if (!msg && isIOS() && !standalone()) { t = 'Dodaj na početni zaslon'; s = 'U Safariju dodirni Dijeli, pa "Dodaj na početni zaslon". Tada rade i obavijesti.'; }
+    else if (!standalone() && installEvt) { t = 'Instaliraj aplikaciju'; s = 'Ikona sa sovicom na početnom zaslonu.'; btn = '<button class="btn sm" data-act="install">Instaliraj</button>'; }
+    else return '';
+    return '<div class="dock" role="region" aria-label="' + t + '"><img src="sovica-192.png" alt="" width="44" height="44" style="border-radius:12px;flex:none"><div style="flex:1;min-width:0"><b>' + t + '</b><div class="muted">' + s + '</div></div>' + btn + '<button class="btn ghost sm" data-act="dockOff" aria-label="Zatvori">✕</button></div>';
+  }
   function pushCard() {
     var h = '<div class="card"><b>Obavijest na zaključan zaslon</b>';
     if (!msg) h += '<div class="muted">' + (isIOS() && !standalone() ? 'Na iPhoneu prvo dodaj aplikaciju na početni zaslon (Dijeli → Dodaj na početni zaslon), otvori je s ikone i vrati se ovdje.' : 'Ovaj preglednik ne podržava push obavijesti.') + '</div>';
@@ -221,8 +232,7 @@
     var mon = monday(day), h = '<div class="head between"><div><div class="sub">Tjedan od ' + fmtD(mon) + '</div><h1>Raspored smjena</h1></div>' +
       '<div class="row"><button class="btn ghost sm" data-wk="-7" aria-label="Prethodni tjedan">‹</button><button class="btn ghost sm" data-wk="7" aria-label="Sljedeći tjedan">›</button></div></div>' +
       (flash ? '<div class="pad" style="padding-bottom:12px"><div class="card"><span class="chip ok" style="align-self:flex-start">Poslano</span><div style="font-weight:700">' + esc(flash.text) + '</div><a class="btn ghost sm" style="display:flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(flash.wa) + '">Pošalji i u WhatsApp grupu</a></div></div>' : '') +
-      (msg && Notification.permission === 'default' ? '<div class="pad" style="padding-bottom:12px"><button class="btn ghost" data-act="push">🔔 Uključi obavijesti na ovom mobitelu</button></div>' : '') +
-      (unseen() ? '<div class="pad" style="padding-bottom:12px"><button class="btn" data-view="obavijesti">Imaš ' + unseen() + ' ' + (unseen() === 1 ? 'novu obavijest' : 'nove obavijesti') + ' – pogledaj</button></div>' : '') + '<div class="days">';
+            (unseen() ? '<div class="pad" style="padding-bottom:12px"><button class="btn" data-view="obavijesti">Imaš ' + unseen() + ' ' + (unseen() === 1 ? 'novu obavijest' : 'nove obavijesti') + ' – pogledaj</button></div>' : '') + '<div class="days">';
     for (var i = 0; i < 5; i++) { var d = addDays(mon, i); h += '<button class="day' + (d === day ? ' on' : '') + '" data-day="' + d + '">' + DAYS[i + 1] + '<b>' + parse(d).getDate() + '</b></button>'; }
     h += '</div><div class="pad">';
     if (!isWorkday(day)) return h + '<div class="card"><b style="font-size:17px">Neradni dan</b><div class="muted">' + esc(holiday(day) || 'Vikend') + ' · vrtić ne radi</div></div>' + affCard() + '</div>';
@@ -313,6 +323,7 @@
     app.innerHTML = '<div class="top"><div class="row" style="gap:8px"><img src="sovica-192.png" alt="" width="36" height="36" style="border-radius:10px"><b style="font-size:17px">DV Sovice</b></div><div class="row"><button class="btn ' + (unseen() ? '' : 'ghost ') + 'sm" data-view="obavijesti" aria-label="Obavijesti">🔔' + (unseen() ? ' ' + unseen() : '') + '</button><button class="btn ghost sm" data-view="postavke" aria-label="Izbornik i postavke">☰</button></div></div>' +
       ({ raspored: vRaspored, zamjene: vZamjene, izostanak: vIzostanak, moje: vMoje, pregled: vPregled, obavijesti: vObavijesti, postavke: vPostavke, profil: vProfil }[view] || vRaspored)() +
       '<div class="note">' + (cloud ? (fail ? 'Nema veze s bazom – provjerite internet.' : 'Podaci se dijele među svim mobitelima.') : 'Bez baze: podaci ostaju samo na ovom mobitelu.') + '</div>';
+    app.insertAdjacentHTML('beforeend', dock());
     nav.hidden = false;
     nav.firstElementChild.innerHTML = tabs.map(function (t) { return '<button data-view="' + t[0] + '" class="' + (view === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('');
   }
@@ -322,7 +333,7 @@
     var b = e.target.closest('button'); if (!b) return;
     var ds = b.dataset; document.activeElement && document.activeElement.blur();
     // prvi dodir nakon otvaranja: mobitel pita smije li aplikacija slati obavijesti
-    try { if (me && msg && !askedPush && Notification.permission === 'default') { askedPush = true; enablePush(true); } } catch (e) {}
+
     if (!ds.day && !ds.wk) flash = ds.act === 'saveAbs' ? flash : null;
     if (ds.prof) { if (view !== 'profil') prevView = view; profWho = ds.prof; view = 'profil'; }
     else if (ds.act === 'back') { view = prevView || 'raspored'; }
@@ -332,6 +343,7 @@
     else if (ds.seenb !== undefined) { set.seenB[ds.seenb] = 1; saveSet(); }
     else if (ds.act === 'aff') { affN++; }
     else if (ds.act === 'push') { enablePush(true); }
+    else if (ds.act === 'dockOff') { dockOff = true; }
     else if (ds.act === 'install') {
       if (installEvt) { installEvt.prompt(); installEvt = null; } else installHelp = true;
     }
